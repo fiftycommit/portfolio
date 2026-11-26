@@ -103,7 +103,7 @@ function nav(t, base) {
             ${col(m.perso, m.items)}
             ${col(m.data, m.dataItems)}
             <a class="menu-card span-3 start-10" href="#getstage">
-              <div class="panel">${img(base, 'getstage', '')}</div>
+              ${img(base, 'getstage', '', 'class="project-shot"')}
               <span class="t-card">${esc(m.card[0])}</span>
               <span class="t-small muted">${esc(m.card[1])}</span>
             </a>
@@ -127,7 +127,7 @@ function nav(t, base) {
 
 function hero(t, base) {
   const h = t.hero;
-  return `<section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+  return `<section class="hero portfolio-hero" aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
         <h1 id="hero-h">${esc(h.h1)}</h1>
@@ -135,14 +135,11 @@ function hero(t, base) {
         <div class="btn-row"><a class="btn btn--primary" href="${mail}">${esc(t.action)}${arrow}</a><a class="btn btn--secondary" href="#projets">${esc(t.see)}</a></div>
         <p class="hero__proof">${esc(h.proof)}</p>
       </div>
-      <div class="hero__art span-6 start-7" role="img" aria-label="${esc(h.art)}">
-        <div class="ly-piece ly-piece--main d-win" aria-hidden="true">
-          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span>${esc(h.bar)}</span></div>
-          <img class="d-win__shot" src="${base}img/getstage.webp" alt="" fetchpriority="high">
-        </div>
-        <div class="ly-piece ly-piece--note d-card" aria-hidden="true" data-ly-steps="700">
-          <div class="d-card__row"><h5>${esc(h.card)}</h5><span class="d-chip" data-step data-step-at="4">${esc(h.chip)}</span></div>
-          ${h.rows.map(([k, v], i) => `<div class="d-note__line${i === 2 ? ' is-best' : ''}" data-step><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
+      <div class="hero-preview span-6 start-7">
+        <img class="project-shot" src="${base}img/getstage.webp" alt="${esc(h.art)}" fetchpriority="high">
+        <div class="hero-benchmark">
+          <p>${esc(h.card)} · ${esc(h.chip)}</p>
+          <dl>${h.rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
         </div>
       </div>
     </div></div>
@@ -205,9 +202,7 @@ function getstage(t, base) {
           <p>${esc(g.admit)}</p>
           <a class="link" href="https://getstage.tech" ${ext}>${esc(g.link)}</a>
         </div>
-        <div class="frame frame--split frame--fill frame--lit span-6 start-7">
-          <div class="stage stage--fade-br"><div class="at-corner to-edge shot-win">${img(base, 'getstage-2', g.alt)}</div></div>
-        </div>
+        <div class="span-6 start-7">${img(base, 'getstage-2', g.alt, 'class="project-shot"')}</div>
       </div>
     </div>
   </section>`;
@@ -219,7 +214,7 @@ function keyo(t, base) {
   const card = (i) => `<article class="card card--row card--open m-nolift span-6">
             <h3>${esc(k.cards[i][0])}</h3>
             <p>${esc(k.cards[i][1])}</p>
-            <div class="panel panel--shot${i < 2 ? ' panel--phone' : ''}">${img(base, keys[i], k.alts[i])}</div>
+            ${img(base, keys[i], k.alts[i], `class="project-shot${i < 2 ? ' project-shot--phone' : ''}"`)}
           </article>`;
   return `<section class="section g2" id="keyo" aria-labelledby="keyo-h">
     <div class="wrap">
@@ -255,7 +250,7 @@ function chapter(t, base, id, key, ground) {
         <h2 id="${id}-h" class="span-5">${esc(c.h2)}</h2>
         <div class="span-6 start-7 stack-4"><p class="t-lead">${esc(c.p)}</p>${link}</div>
       </div>
-      <div class="frame frame--hero chapter__frame">${img(base, key, c.alt)}</div>
+      <div class="chapter__frame">${img(base, key, c.alt, 'class="project-shot"')}</div>
       <div class="grid chapter__names">${c.names.map(([n, l]) => `<div class="span-3"><p class="chapter__name">${esc(n)}</p><p class="muted">${esc(l)}</p></div>`).join('')}</div>
     </div>
   </section>`;
@@ -335,7 +330,7 @@ function parcours(t, base) {
     <div class="wrap">
       <div class="section-head section-head--row"><h2 id="parcours-h">${esc(p.h2)}</h2><a class="link" href="${GITHUB}" ${ext}>${esc(p.link)}</a></div>
       <div class="grid split-layout background-grid">
-        <div class="frame frame--split frame--fill span-5">${img(base, 'robot-vision', p.alt, 'class="frame__img"')}</div>
+        <div class="span-5">${img(base, 'robot-vision', p.alt, 'class="project-shot"')}</div>
         <ol class="rail span-6 start-7">${p.steps.map(([date, title, line]) => `<li>
             <p class="t-label muted">${esc(date)}</p>
             <h3 class="t-card">${esc(title)}</h3>
