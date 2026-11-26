@@ -1,416 +1,224 @@
-// Builds dist/ (French at /, English at /en/) from src/content.mjs, src/site.css and the kit in assets/.
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { fr, en, EMAIL, GITHUB } from './content.mjs';
+import { fr, en, EMAIL, GITHUB, LINKEDIN } from './content.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-const css = await readFile(join(root, 'src/site.css'), 'utf8');
-
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const arrow = '<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+const site = 'https://fiftycommit.github.io/portfolio/';
+const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const mail = `mailto:${EMAIL}`;
-const ext = 'target="_blank" rel="noopener"';
-const SITE = 'https://fiftycommit.github.io/portfolio/';
 
-// One row per project in the app window; [slug, name, fr what, en what, fr state, en state, state class, year, image, initials tone]
-const PROJECTS = [
-  ['getstage', 'getStage', 'Recherche d’offres de stage', 'Internship offer search', 'En ligne', 'Live', 'is-you', '2026', 'getstage-dash', 1],
-  ['keyo', 'Keyo', 'Alertes logement CROUS', 'Student housing alerts', 'En ligne', 'Live', 'is-you', '2025', 'keyo-home', 2],
-  ['dutch', 'Dutch', 'Jeu de cartes multijoueur', 'Multiplayer card game', 'En ligne', 'Live', 'is-you', '2026', 'dutch', 3],
-  ['loup', 'Loup', 'Loup-garou sur Discord', 'Werewolf on Discord', 'Bot', 'Bot', '', '2026', 'loup', 4],
-  ['survie', 'Analyse Keyo', 'Survie des annonces', 'Listing survival', 'Notebook', 'Notebook', '', '2026', 'survie', 5],
-  ['mayulu', 'MAYULU', 'Détection de fraude', 'Fraud detection', 'École', 'School', 'is-done', '2026', 'fraud', 1],
-  ['sportparty', 'SportParty', 'Événements sportifs', 'Sports events', 'École', 'School', 'is-done', '2026', 'sportparty', 2],
-  ['nautibus', 'Nautibus', 'Jeu géolocalisé', 'Location-based game', 'École', 'School', 'is-done', '2026', 'nautibus', 3],
-  ['nuage', 'nuage', 'Portail de transferts', 'Transfer portal', 'Outil', 'Tool', '', '2026', 'nuage', 4],
-  ['millebornes', 'Mille Bornes', 'Jeu de cartes en Java', 'Card game in Java', 'École', 'School', 'is-done', '2024', 'millebornes', 5],
-];
+// Garder le ratio des fichiers avant même que le navigateur les ait chargés.
+const images = {
+  apparitions: [1000, 364], datamining: [1000, 410], dutch: [1400, 876], 'dutch-2': [1920, 840],
+  fraud: [1290, 496], getstage: [1400, 875], 'getstage-2': [1400, 875], 'getstage-dash': [1400, 876],
+  'keyo-config': [900, 810], 'keyo-home': [1400, 876], 'keyo-notif': [900, 810], 'keyo-speed': [1400, 718],
+  loup: [1920, 1200], millebornes: [1400, 910], morpion: [1000, 626], nautibus: [1400, 876], nuage: [1400, 876],
+  robot: [1200, 900], 'robot-vision': [1000, 750], shap: [1000, 784], snake: [1400, 876], sportparty: [1400, 876], survie: [1000, 600],
+};
 
-function head(t, base) {
-  return `<!doctype html>
-<html lang="${t.lang}" data-type="software" data-radius="soft" data-ground="sand" data-buttons="solid" data-motion>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(t.title)}</title>
-<meta name="description" content="${esc(t.description)}">
-<meta property="og:type" content="website">
-<meta property="og:title" content="${esc(t.title)}">
-<meta property="og:description" content="${esc(t.description)}">
-<meta property="og:image" content="${SITE}share.jpg">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="${base}favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#111111">
-<link rel="canonical" href="${SITE}${t.path}">
-<link rel="alternate" hreflang="fr" href="${SITE}">
-<link rel="alternate" hreflang="en" href="${SITE}en/">
-<meta name="site-kind" content="software">
-<meta name="page-type" content="software">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400..700&family=Red+Hat+Text:wght@400..600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="${base}assets/system.css">
-<link rel="stylesheet" href="${base}assets/ui/cards.css">
-<link rel="stylesheet" href="${base}assets/motion/motion.css">
-<link rel="stylesheet" href="${base}assets/backgrounds/backgrounds.css">
-<link rel="stylesheet" href="${base}assets/layout/layout.css">
-<link rel="stylesheet" href="${base}assets/icons/icon.css">
-<style>
-:root {
-  --p-bg: #111111; --p-surface: #1c1c1c; --p-ink: #f2f2f2; --p-muted: #8f8f8f;
-  --p-accent: #a08672; --p-accent-ink: #111111; --p-action: #a08672; --p-action-ink: #111111;
-  --p-inv-bg: #f2f2f2; --p-inv-surface: #e0e0e0; --p-inv-ink: #111111; --p-inv-muted: #5c5c5c;
-  --p-inv-accent: #a08672; --p-inv-accent-ink: #111111; --p-inv-action: #a08672; --p-inv-action-ink: #111111;
-  --font-display: "Red Hat Display", system-ui, sans-serif;
-  --font-text: "Red Hat Text", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --display-weight: 500;
-  --display-tracking: -0.025em;
-  --display-tracking-xl: -0.035em;
-}
-</style>
-<link rel="stylesheet" href="${base}assets/ui/base.css">
-<link rel="stylesheet" href="${base}assets/ui/window/fragment.css">
-<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
-<script src="${base}assets/backgrounds/backgrounds.js"></script>
-<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-<link rel="modulepreload" href="${base}assets/moments/moments.js">
-<link rel="modulepreload" href="${base}assets/moments/lib.js">
-<link rel="modulepreload" href="${base}assets/moments/counter-rolls/moment.js">
-<link rel="modulepreload" href="${base}assets/moments/marquee-row/moment.js">
-<style>
-${css}
-</style>
-</head>`;
+function picture(base, key, alt, eager = false) {
+  const [width, height] = images[key];
+  const src = `${base}img/${key}.webp`;
+  return `<a class="picture" href="${src}"><img src="${src}" alt="${esc(alt)}" width="${width}" height="${height}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></a>`;
 }
 
-const img = (base, key, alt, extra = '') => `<img src="${base}img/${key}.webp" alt="${esc(alt)}" loading="lazy" decoding="async" ${extra}>`;
+function details(label, content) {
+  return `<details><summary>${esc(label)}</summary><div class="details-body">${content}</div></details>`;
+}
 
-function nav(t, base) {
-  const m = t.navMenu;
-  const col = (title, items) => `<div class="menu-col span-3"><p class="t-label">${esc(title)}</p>${items.map(([h, n, s]) => `<a href="${h}">${esc(n)}<span>${esc(s)}</span></a>`).join('')}</div>`;
-  return `<header class="nav">
-  <div class="wrap nav__bar">
-    <a class="skip-link" href="#top">${esc(t.skip)}</a>
-    <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>Max Mbey</a>
-    <nav class="nav__links" aria-label="${t.lang === 'fr' ? 'Principale' : 'Main'}">
-      <div class="nav__item">
-        <a class="nav__link" href="#projets">${esc(t.nav.projets)} <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-        <div class="nav__menu">
-          <div class="wrap grid">
-            ${col(m.perso, m.items)}
-            ${col(m.data, m.dataItems)}
-            <a class="menu-card span-3 start-10" href="#getstage">
-              ${img(base, 'getstage', '', 'class="project-shot"')}
-              <span class="t-card">${esc(m.card[0])}</span>
-              <span class="t-small muted">${esc(m.card[1])}</span>
-            </a>
-          </div>
-        </div>
-      </div>
-      <div class="nav__item"><a class="nav__link" href="#data">${esc(t.nav.data)}</a></div>
-      <div class="nav__item"><a class="nav__link" href="#ecole">${esc(t.nav.ecole)}</a></div>
-      <div class="nav__item"><a class="nav__link" href="#parcours">${esc(t.nav.parcours)}</a></div>
+function notes(entries) {
+  return `<dl class="notes">${entries.map(([term, definition]) => `<div><dt>${esc(term)}</dt><dd>${esc(definition)}</dd></div>`).join('')}</dl>`;
+}
+
+function header(t) {
+  return `<a class="skip" href="#top">${esc(t.skip)}</a>
+  <header class="wrap masthead">
+    <div class="signature"><h1>Max Mbey</h1><p>${esc(t.identity)}</p></div>
+    <nav aria-label="${esc(t.navigation)}" class="nav">
+      <a href="#getstage">${esc(t.nav.projets)}</a>
+      <a href="#data">${esc(t.nav.data)}</a>
+      <a href="#ecole">${esc(t.nav.ecole)}</a>
+      <a href="#outils">${esc(t.outils.nav)}</a>
+      <a href="#contact">${esc(t.nav.stage)}</a>
+      <a href="${t.other.href}" hreflang="${t.other.lang}" lang="${t.other.lang}">${esc(t.other.label)}</a>
     </nav>
-    <div class="nav__actions">
-      <a class="nav__link" href="${t.other.href}" hreflang="${t.other.lang}" lang="${t.other.lang}">${esc(t.other.label)}</a>
-      <a class="btn btn--primary" href="${mail}">${esc(t.action)}</a>
-    </div>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="${esc(t.menu)}">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    </button>
-  </div>
-</header>`;
-}
-
-function hero(t, base) {
-  const h = t.hero;
-  return `<section class="hero portfolio-hero" aria-labelledby="hero-h">
-    <div class="wrap"><div class="hero-text grid hero__grid">
-      <div class="hero__text span-5">
-        <h1 id="hero-h">${esc(h.h1)}</h1>
-        <p class="hero__lead">${esc(h.lead)}</p>
-        <div class="btn-row"><a class="btn btn--primary" href="${mail}">${esc(t.action)}${arrow}</a><a class="btn btn--secondary" href="#projets">${esc(t.see)}</a></div>
-        <p class="hero__proof">${esc(h.proof)}</p>
-      </div>
-      <div class="hero-preview span-6 start-7">
-        <img class="project-shot" src="${base}img/getstage.webp" alt="${esc(h.art)}" fetchpriority="high">
-        <div class="hero-benchmark">
-          <p>${esc(h.card)} · ${esc(h.chip)}</p>
-          <dl>${h.rows.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
-        </div>
-      </div>
-    </div></div>
-  </section>`;
-}
-
-function app(t, base) {
-  const a = t.app;
-  const fr = t.lang === 'fr';
-  const rows = PROJECTS.map((p, i) => {
-    const [slug, name, wf, we, sf, se, cls, year, , tone] = p;
-    const initials = name.replace(/[^A-Za-zÀ-ÿ ]/g, '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-    return `<li class="ui-win__row" role="tab" id="tab-${slug}" aria-selected="${i === 0}" aria-controls="shot-${slug}" tabindex="${i === 0 ? 0 : -1}"><span class="ui-avatar" data-tone="${tone}" aria-hidden="true">${initials}</span><span class="ui-win__who">${esc(name)}</span><span class="ui-win__sub">${esc(fr ? wf : we)}</span><span class="ui-win__st ${cls}">${esc(fr ? sf : se)}</span><span class="ui-win__age">${year}</span></li>`;
-  }).join('\n            ');
-  const shots = PROJECTS.map((p, i) => `<div class="app__shot" id="shot-${p[0]}" role="tabpanel" aria-labelledby="tab-${p[0]}"${i ? ' hidden' : ''}>${img(base, p[8], `${p[1]} : ${fr ? p[2] : p[3]}`.replace(' : ', fr ? ' : ' : ': '))}</div>`).join('\n          ');
-  return `<section class="section" id="projets" aria-labelledby="projets-h">
-    <div class="wrap">
-      <div class="grid">
-        <h2 id="projets-h" class="span-5">${esc(a.h2)}</h2>
-        <p class="span-6 start-7 app__intro">${esc(a.p)}</p>
-      </div>
-      <div class="ui app fill" aria-label="${esc(a.label)}">
-        <div class="app__pane app__pane--list">
-          <div class="ui ui-panel ui-win">
-            <div class="ui-win__bar">
-              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="ui-win__crumb">${esc(a.crumb[0])} <i>/</i> <b>${esc(a.crumb[1])}</b></span>
-              <span class="ui-spacer"></span>
-            </div>
-            <div class="ui-win__body">
-              <div class="ui-win__side" aria-hidden="true">
-                ${a.side.map((s, i) => `<span class="ui-win__nav${i === 0 ? ' is-on' : ''}"><span class="ui-win__hash">#</span>${esc(s)}</span>`).join('')}
-              </div>
-              <div class="ui-win__main">
-                <div class="ui-win__cols" aria-hidden="true">${a.cols.map(c => `<span>${esc(c)}</span>`).join('')}</div>
-                <ul class="ui-win__rows" role="tablist" aria-orientation="vertical" aria-label="${esc(a.h2)}">
-            ${rows}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="app__pane app__pane--open">
-          ${shots}
-        </div>
-      </div>
-    </div>
-  </section>`;
+  </header>`;
 }
 
 function getstage(t, base) {
-  const g = t.getstage;
-  return `<section class="section" id="getstage" aria-labelledby="getstage-h">
-    <div class="wrap">
-      <div class="grid split-layout">
-        <div class="span-5 stack-5 split__text">
-          <h2 id="getstage-h">${esc(g.h2)}</h2>
-          <p class="t-lead">${esc(g.p)}</p>
-          <div class="facts">${g.facts.map(f => `<p>${esc(f)}</p>`).join('')}</div>
-          <p>${esc(g.admit)}</p>
-          <a class="link" href="https://getstage.tech" ${ext}>${esc(g.link)}</a>
+  const { getstage: project, benchmark } = t;
+  // Comptages du banc d’essai sur les 195 questions avec une offre pertinente indexée.
+  const found = [148, 124, 152];
+  return `<article id="getstage">
+    <div class="benchmark">
+      <div class="wrap benchmark-layout">
+        <div>
+          <p class="project-label">getStage / ${esc(project.label)}</p>
+          <h2>${esc(benchmark.title)}</h2>
+          <p class="benchmark-note">${esc(benchmark.note)}</p>
         </div>
-        <div class="span-6 start-7">${img(base, 'getstage-2', g.alt, 'class="project-shot"')}</div>
+        <figure class="rank-figure">
+          <figcaption>${esc(benchmark.caption)}</figcaption>
+          <dl class="ranking">${benchmark.methods.map((label, i) => `<div class="ranking-row">
+            <dt>${esc(label)}</dt><dd><span class="bar" aria-hidden="true"><span style="width:${found[i] / 195 * 100}%"></span></span><span class="score">${found[i]} / 195</span></dd>
+          </div>`).join('')}</dl>
+        </figure>
       </div>
     </div>
-  </section>`;
+    <div class="wrap lead-project">
+      <div class="prose">
+        <p class="lede">${esc(project.p)}</p>
+        <ul class="facts">${project.facts.map(fact => `<li>${esc(fact)}</li>`).join('')}</ul>
+        <a href="https://getstage.tech">${esc(project.link)}</a>
+      </div>
+      <figure>${picture(base, 'getstage', project.searchAlt, true)}<figcaption>${esc(project.caption)}</figcaption></figure>
+      ${details(t.screens, `<div class="image-pair">${picture(base, 'getstage-2', project.alt)}${picture(base, 'getstage-dash', project.dashboardAlt)}</div>`)}
+    </div>
+  </article>`;
 }
 
 function keyo(t, base) {
-  const k = t.keyo;
-  const keys = ['keyo-notif', 'keyo-config', 'keyo-home', 'keyo-speed'];
-  const card = (i) => `<article class="card card--row card--open m-nolift span-6">
-            <h3>${esc(k.cards[i][0])}</h3>
-            <p>${esc(k.cards[i][1])}</p>
-            ${img(base, keys[i], k.alts[i], `class="project-shot${i < 2 ? ' project-shot--phone' : ''}"`)}
-          </article>`;
-  return `<section class="section g2" id="keyo" aria-labelledby="keyo-h">
-    <div class="wrap">
-      <div class="group">
-        <div class="section-head"><h2 id="keyo-h">${esc(k.h2)}<span class="muted">${esc(k.muted)}</span></h2></div>
-        <div class="grid">${card(0)}${card(1)}</div>
+  const { keyo: project, data } = t;
+  return `<article class="wrap section keyo" id="keyo">
+    <header class="section-title"><h2>${esc(project.h2)}</h2><a href="https://connectkeyo.app">${esc(project.link)}</a></header>
+    <div class="keyo-layout">
+      <div class="prose">
+        <h3>${esc(project.finding)}</h3>
+        <p>${esc(data.small[0][1])}</p>
+        <p>${esc(project.muted)} ${esc(project.cards[0][1])}</p>
+        ${notes(project.stats)}
       </div>
-      <div class="grid">${card(2)}${card(3)}</div>
+      <figure class="plot">${picture(base, 'survie', data.alts[1])}<figcaption>${esc(data.small[0][0])}</figcaption></figure>
+    </div>
+    ${details(project.more, `<div class="image-pair">${['keyo-notif', 'keyo-config', 'keyo-home', 'keyo-speed'].map((key, i) => `<figure>${picture(base, key, project.alts[i])}<figcaption><strong>${esc(project.cards[i][0])}</strong> ${esc(project.cards[i][1])}</figcaption></figure>`).join('')}</div>`)}
+  </article>`;
+}
+
+function games(t, base) {
+  return `<section class="games-band">
+    <div class="wrap section">
+      <h2>${esc(t.games)}</h2>
+      <div class="games-layout">
+        <article id="dutch">
+          <h3>${esc(t.dutch.h2)}</h3>
+          <p>${esc(t.dutch.p)}</p>
+          <figure>${picture(base, 'dutch-2', t.dutch.alt)}</figure>
+          ${notes(t.dutch.names)}
+          <p><a href="https://dutch-game.me">${esc(t.dutch.link)}</a></p>
+          ${details(t.screens, picture(base, 'dutch', t.dutch.settingsAlt))}
+        </article>
+        <article id="loup">
+          <h3>${esc(t.loup.h2)}</h3>
+          <p>${esc(t.loup.p)}</p>
+          <figure>${picture(base, 'loup', t.loup.alt)}<figcaption>${esc(t.loup.caption)}</figcaption></figure>
+          ${notes(t.loup.names)}
+        </article>
+      </div>
     </div>
   </section>`;
 }
 
-function chiffres(t) {
-  const c = t.chiffres;
-  return `<section class="section" id="chiffres" aria-labelledby="chiffres-h">
-    <div class="wrap">
-      <div class="grid statement">
-        <div class="span-5 stack-5"><h2 id="chiffres-h">${esc(c.h2)}</h2><p class="t-lead">${esc(c.p)}</p></div>
-        <div class="span-6 start-7 figures" data-moment="counter-rolls">
-          ${c.stats.map(([n, l]) => `<div class="figures__row"><p class="t-stat">${esc(n)}</p><p>${esc(l)}</p></div>`).join('\n          ')}
-        </div>
-      </div>
-    </div>
-  </section>`;
-}
-
-function chapter(t, base, id, key, ground) {
-  const c = t[id];
-  const link = id === 'dutch' ? `<a class="link" href="https://dutch-game.me" ${ext}>${esc(c.link)}</a>` : '';
-  return `<section class="section${ground ? ' ground-surface' : ''}" id="${id}" aria-labelledby="${id}-h">
-    <div class="wrap">
-      <div class="grid">
-        <h2 id="${id}-h" class="span-5">${esc(c.h2)}</h2>
-        <div class="span-6 start-7 stack-4"><p class="t-lead">${esc(c.p)}</p>${link}</div>
-      </div>
-      <div class="chapter__frame">${img(base, key, c.alt, 'class="project-shot"')}</div>
-      <div class="grid chapter__names">${c.names.map(([n, l]) => `<div class="span-3"><p class="chapter__name">${esc(n)}</p><p class="muted">${esc(l)}</p></div>`).join('')}</div>
-    </div>
-  </section>`;
-}
-
-function data(t, base) {
+function notebooks(t, base) {
   const d = t.data;
-  const keys = ['survie', 'shap', 'apparitions', 'datamining'];
-  const card = (cls, title, body, key, alt) => `<article class="card card--row m-nolift ${cls}">
-            <h3>${esc(title)}</h3><p>${esc(body)}</p>
-            <a class="panel panel--flush panel--figure" href="${base}img/${key}.webp">${img(base, key, alt)}</a>
-          </article>`;
-  return `<section class="section g2" id="data" aria-labelledby="data-h">
-    <div class="wrap">
-      <div class="group">
-        <div class="section-head"><h2 id="data-h">${esc(d.h2)}<span class="muted">${esc(d.muted)}</span></h2></div>
-        <div class="grid data-grid">
-          ${card('data--wide', d.wide[0], d.wide[1], 'fraud', d.alts[0])}
-          ${card('data--small', d.small[0][0], d.small[0][1], keys[0], d.alts[1])}
-        </div>
-      </div>
-      <div class="grid data-grid">
-        ${[1, 2, 3].map(i => card('data--small', d.small[i][0], d.small[i][1], keys[i], d.alts[i + 1])).join('\n        ')}
-      </div>
-    </div>
+  const entries = [
+    ['fraud', d.wide, d.alts[0]], ['shap', d.small[1], d.alts[2]],
+    ['apparitions', d.small[2], d.alts[3]], ['datamining', d.small[3], d.alts[4]],
+  ];
+  return `<section class="wrap section" id="data">
+    <header class="section-title"><h2>${esc(d.h2)}</h2><a href="https://github.com/fiftycommit/MAYULU">${esc(d.repo)}</a></header>
+    <div class="notebook-list">${entries.map(([key, [title, body], alt]) => `<article class="notebook-entry">
+      <div class="prose"><h3>${esc(title)}</h3><p>${esc(body)}</p></div>
+      <figure class="plot">${picture(base, key, alt)}</figure>
+    </article>`).join('')}</div>
   </section>`;
 }
 
-function outils(t, base) {
-  const o = t.outils;
-  const rows = entries => `<ul class="rows">${entries.map(([name, description, tech, url]) => `<li><span class="rows__name">${url ? `<a href="${esc(url)}">${esc(name)}</a>` : esc(name)}</span><span class="rows__value muted">${esc(tech)}</span><p>${esc(description)}</p></li>`).join('')}</ul>`;
-  return `<section class="section g2" id="outils" aria-labelledby="outils-h">
-    <div class="wrap">
-      <div class="group">
-        <div class="section-head"><h2 id="outils-h">${esc(o.h2)}</h2></div>
-        <div class="tool-list">${rows(o.rows.slice(0, 3))}${rows(o.rows.slice(3))}</div>
-      </div>
-      <div class="group">
-        <div class="tool-list">${rows(o.extras.slice(0, 3))}${rows(o.extras.slice(3))}</div>
-        <div class="tool-shots">${img(base, 'snake', t.lang === 'fr' ? 'Partie de Snake' : 'Snake in play')}${img(base, 'morpion', t.lang === 'fr' ? 'Partie de Morpion' : 'Tic-Tac-Toe in play')}</div>
-        <div class="tools">
-          <p class="t-label muted">${esc(o.marquee)}</p>
-          <div data-moment="marquee-row" data-moment-opts='{"speed": 32}' data-edge-free>
-            <ul class="mo-mq__track">${o.tools.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>`;
-}
-
-function ecole(t, base) {
-  const e = t.ecole;
+function school(t, base) {
+  const s = t.ecole;
   const keys = ['sportparty', 'nautibus', 'robot', 'millebornes'];
-  return `<section class="section g2" id="ecole" aria-labelledby="ecole-h">
-    <div class="wrap">
-      <div class="group">
-        <div class="section-head"><h2 id="ecole-h">${esc(e.h2)}<span class="muted">${esc(e.muted)}</span></h2></div>
-        <div class="grid">${[0, 1].map(i => tile(e, base, keys, i)).join('')}</div>
-      </div>
-      <div class="group">
-        <div class="grid">${[2, 3].map(i => tile(e, base, keys, i)).join('')}</div>
-        <p class="ecole__more">${esc(e.more)}</p>
-      </div>
-    </div>
+  return `<section class="wrap section" id="ecole">
+    <header class="section-title"><h2>${esc(s.h2)}</h2><p>${esc(s.muted)}</p></header>
+    <div class="school-layout">${s.tiles.map(([name, stack, body], i) => `<article>
+      <h3>${esc(name)}</h3>
+      <p>${esc(body)}</p>
+      <p class="caption">${esc(stack)}</p>
+      ${picture(base, keys[i], s.alts[i])}
+      ${i === 2 ? details(s.camera, picture(base, 'robot-vision', s.cameraAlt)) : ''}
+    </article>`).join('')}</div>
+    <p class="school-more">${esc(s.more)}</p>
   </section>`;
 }
-const tile = (e, base, keys, i) => `<article class="tile span-6">
-            <div class="tile__media">${img(base, keys[i], e.alts[i])}</div>
-            <div class="tile__head"><h3>${esc(e.tiles[i][0])}</h3><span class="muted t-small">${esc(e.tiles[i][1])}</span></div>
-            <p>${esc(e.tiles[i][2])}</p>
-          </article>`;
 
-function parcours(t, base) {
-  const p = t.parcours;
-  return `<section class="section" id="parcours" aria-labelledby="parcours-h">
-    <div class="wrap">
-      <div class="section-head section-head--row"><h2 id="parcours-h">${esc(p.h2)}</h2><a class="link" href="${GITHUB}" ${ext}>${esc(p.link)}</a></div>
-      <div class="grid split-layout background-grid">
-        <div class="span-5">${img(base, 'robot-vision', p.alt, 'class="project-shot"')}</div>
-        <ol class="rail span-6 start-7">${p.steps.map(([date, title, line]) => `<li>
-            <p class="t-label muted">${esc(date)}</p>
-            <h3 class="t-card">${esc(title)}</h3>
-            <p>${esc(line)}</p>
-          </li>`).join('')}</ol>
-      </div>
-    </div>
+function tools(t, base) {
+  const o = t.outils;
+  return `<section class="wrap section" id="outils">
+    <h2>${esc(o.h2)}</h2>
+    <dl class="project-index">${[...o.rows, ...o.extras].map(([name, body, stack, url, preview]) => `<div>
+      <dt>${url ? `<a href="${esc(url)}">${esc(name)}</a>` : esc(name)}</dt>
+      <dd>${esc(body)}${preview === 'nuage' ? details(t.screens, picture(base, 'nuage', o.nuageAlt)) : ''}${preview === 'games' ? details(t.screens, `<div class="image-pair">${picture(base, 'snake', 'Snake')}${picture(base, 'morpion', o.morpionAlt)}</div>`) : ''}</dd>
+      <dd class="caption">${esc(stack)}</dd>
+    </div>`).join('')}</dl>
   </section>`;
 }
 
 function footer(t) {
-  const c = t.close;
-  return `<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="closing__cta close--type">
-      <div class="section-head">
-        <h2 id="close-h">${esc(c.h2)}</h2>
-        <p>${esc(c.p)}</p>
+  return `<footer class="contact-band" id="contact">
+    <div class="wrap section contact-layout">
+      <div><h2>${esc(t.close.h2)}</h2><p>${esc(t.close.p)}</p>
+        <ul class="contact-links"><li><a href="${mail}">${esc(t.action)}</a></li><li><a href="${GITHUB}">GitHub</a></li><li><a href="${LINKEDIN}">LinkedIn</a></li></ul>
       </div>
-      <a class="btn btn--primary btn--xl btn--wide" href="${mail}">${esc(t.action)}${arrow}</a>
+      <section id="parcours"><h3>${esc(t.parcours.h2)}</h3>
+        <ol class="education">${t.parcours.steps.map(([date, title, place]) => `<li><span>${esc(date)}</span><div><strong>${esc(title)}</strong><p>${esc(place)}</p></div></li>`).join('')}</ol>
+      </section>
     </div>
-    <div class="closing__links">
-      <div class="grid">
-        <div class="span-6 stack-4">
-          <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>Max Mbey</a>
-          <p class="footer__lede">${esc(c.lede)}</p>
-        </div>
-        ${c.cols.map(([h, links]) => `<div class="span-2 footer__col"><h3>${esc(h)}</h3><ul>${links.map(([href, l]) => `<li><a href="${href}"${href.startsWith('http') ? ' ' + ext : ''}>${esc(l)}</a></li>`).join('')}</ul></div>`).join('\n        ')}
-      </div>
-      <div class="footer__legal">
-        <span>&copy; 2026 Max Mbey</span>
-        <span>${esc(c.legal)}</span>
-      </div>
-    </div>
-  </div>
-</footer>`;
+  </footer>`;
 }
 
 function page(t) {
-  const base = t.path ? '../' : '';
-  return `${head(t, base)}
+  const base = t.path ? '../' : './';
+  const canonical = site + t.path;
+  return `<!doctype html>
+<html lang="${t.lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(t.title)}</title>
+<meta name="description" content="${esc(t.description)}">
+<meta name="theme-color" content="#e8ebf6">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${canonical}">
+<meta property="og:title" content="${esc(t.title)}">
+<meta property="og:description" content="${esc(t.description)}">
+<meta property="og:image" content="${site}share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="${canonical}">
+<link rel="alternate" hreflang="fr" href="${site}">
+<link rel="alternate" hreflang="en" href="${site}en/">
+<link rel="icon" href="${base}favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="${base}site.css">
+</head>
 <body>
-<!-- type: software
-     deal: hero collage, nav nav-mega, close close-type, footer footer-statement, rhythm surface-pairs, buttons solid, mark dots
-     moments: counter-rolls (#chiffres), marquee-row (#outils) -->
-${nav(t, base)}
-<main id="top">
-  ${hero(t, base)}
-  ${app(t, base)}
-  ${getstage(t, base)}
-  ${keyo(t, base)}
-  ${chiffres(t)}
-  ${chapter(t, base, 'dutch', 'dutch-2', true)}
-  ${chapter(t, base, 'loup', 'loup', true)}
-  ${data(t, base)}
-  ${outils(t, base)}
-  ${ecole(t, base)}
-  ${parcours(t, base)}
+${header(t)}
+<main id="top" tabindex="-1">
+${getstage(t, base)}
+${keyo(t, base)}
+${games(t, base)}
+${notebooks(t, base)}
+${school(t, base)}
+${tools(t, base)}
 </main>
 ${footer(t)}
-<script type="module" src="${base}assets/system.js"></script>
-<script type="module" src="${base}assets/motion/motion.js"></script>
-<script type="module" src="${base}assets/layout/layout.js"></script>
 </body>
-</html>
-`;
+</html>`;
 }
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(join(dist, 'en'), { recursive: true });
-// ne publier ni les demos ni les images du kit
-const KIT = ['system.css', 'system.js', 'ui/base.css', 'ui/cards.css', 'ui/ui.js', 'ui/window/fragment.css',
-  'motion/motion.css', 'motion/motion.js', 'backgrounds/backgrounds.css', 'backgrounds/backgrounds.js',
-  'layout/layout.css', 'layout/layout.js', 'icons/icon.css', 'moments/moments.js', 'moments/lib.js'];
-for (const name of ['counter-rolls', 'marquee-row']) {
-  KIT.push(`moments/${name}/moment.js`, `moments/${name}/moment.css`);
-}
-for (const path of KIT) await cp(join(root, 'assets', path), join(dist, 'assets', path));
 await cp(join(root, 'src/img'), join(dist, 'img'), { recursive: true });
 await cp(join(root, 'src/static'), dist, { recursive: true });
+await cp(join(root, 'src/site.css'), join(dist, 'site.css'));
 await writeFile(join(dist, 'index.html'), page(fr));
 await writeFile(join(dist, 'en/index.html'), page(en));
-console.log('built dist/index.html and dist/en/index.html');
+console.log('dist/index.html, dist/en/index.html');
