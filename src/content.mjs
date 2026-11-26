@@ -6,7 +6,7 @@ export const LINKEDIN = 'https://www.linkedin.com/in/maxmbey';
 export const fr = {
   lang: 'fr',
   path: '',
-  other: { href: '../en/', label: 'English', lang: 'en' },
+  other: { href: 'en/', label: 'English', lang: 'en' },
   title: 'Max Mbey : data scientist en Master 2 à Lyon, stage en 2027',
   description: "Portfolio de Max Mbey, étudiant en Master 2 Data Science à Lyon 1 : recherche sémantique, alertes en temps réel, analyse de survie et jeux multijoueurs mis en production.",
   skip: 'Aller au contenu',
